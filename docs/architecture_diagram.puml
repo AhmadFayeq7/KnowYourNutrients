@@ -1,0 +1,39 @@
+@startuml
+skinparam componentStyle rectangle
+skinparam backgroundColor #FFFFFF
+
+package "Client Layer (Tailwind CSS + Vanilla JS)" {
+    [Consumer Portal\n(Allergen Guard & Swaps)] as UI_Cons
+    [NutritionAnalyst Suite\n(4 Aggregations & Hubs)] as UI_Anal
+    [Administrator Console\n(Dual-DB CRUD & Rollback)] as UI_Admin
+}
+
+package "Application Layer (FastAPI + Python OOP)" {
+    [RBAC & UML Actor Loader\n(Consumer / NutritionAnalyst / Administrator)] as FastAPI
+    [Dual-DB Sync & Compensating Rollback Engine] as SyncEngine
+}
+
+package "Document Store: MongoDB Replica Set (rs0)" {
+    database "mongo1:27017\n(PRIMARY - w='majority')" as M1
+    database "mongo2:27018\n(SECONDARY - Analyst Reads)" as M2
+    database "mongo3:27019\n(SECONDARY - Failover)" as M3
+    M1 ..> M2 : Oplog Replication
+    M1 ..> M3 : Oplog Replication
+}
+
+package "Graph Store: Neo4j 5.26 Community + APOC" {
+    database "neo4j:7687\n(:Product)-[:CONTAINS]->(:Ingredient)\n(:Ingredient)-[:SAFE_SUBSTITUTE_FOR]->(:Ingredient)\n(:Ingredient)-[:TRIGGERS_ALLERGEN]->(:Allergen)" as Neo4j
+}
+
+UI_Cons --> FastAPI
+UI_Anal --> FastAPI
+UI_Admin --> FastAPI
+
+FastAPI --> SyncEngine : Admin Writes
+SyncEngine --> M1 : 1. Write (w=majority)
+SyncEngine --> Neo4j : 2. Sync Graph\n(Rollback M1 on Error)
+
+FastAPI --> M1 : Consumer Writes (Reviews/Allergens)
+FastAPI --> M2 : Analyst Aggregations & Catalog Reads
+FastAPI --> Neo4j : Multi-Hop Traversals
+@enduml

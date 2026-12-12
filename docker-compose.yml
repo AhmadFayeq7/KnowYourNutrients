@@ -1,0 +1,75 @@
+services:
+  mongo1:
+    image: mongo:7.0
+    container_name: kyn_mongo1
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--port", "27017"]
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo1_data:/data/db
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mongo2:
+    image: mongo:7.0
+    container_name: kyn_mongo2
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--port", "27018"]
+    ports:
+      - "27018:27018"
+    volumes:
+      - mongo2_data:/data/db
+
+  mongo3:
+    image: mongo:7.0
+    container_name: kyn_mongo3
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--port", "27019"]
+    ports:
+      - "27019:27019"
+    volumes:
+      - mongo3_data:/data/db
+
+  mongo-init:
+    image: mongo:7.0
+    container_name: kyn_mongo_init
+    depends_on:
+      mongo1:
+        condition: service_healthy
+    entrypoint: >
+      bash -c "
+      sleep 3;
+      mongosh --host mongo1:27017 --eval '
+        rs.initiate({
+          _id: \"rs0\",
+          members: [
+            { _id: 0, host: \"mongo1:27017\", priority: 2 },
+            { _id: 1, host: \"mongo2:27018\", priority: 1 },
+            { _id: 2, host: \"mongo3:27019\", priority: 1 }
+          ]
+        })
+      ';
+      "
+
+  neo4j:
+    image: neo4j:5.26-community
+    container_name: kyn_neo4j
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    environment:
+      - NEO4J_AUTH=neo4j/kyn_password123
+      - NEO4J_PLUGINS=["apoc"]
+      - NEO4J_dbms_security_procedures_unrestricted=apoc.*
+      - NEO4J_server_memory_heap_initial__size=1G
+      - NEO4J_server_memory_heap_max__size=2G
+    volumes:
+      - neo4j_data:/data
+      - ./data_staging:/var/lib/neo4j/import
+
+volumes:
+  mongo1_data:
+  mongo2_data:
+  mongo3_data:
+  neo4j_data:

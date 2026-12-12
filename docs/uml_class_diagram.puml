@@ -1,0 +1,113 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam backgroundColor #FFFFFF
+skinparam class {
+    BackgroundColor #F8FAFC
+    BorderColor #0F172A
+    ArrowColor #047857
+}
+
+abstract class User <<abstract>> {
+    # userId: String
+    # userName: String
+    # email: String
+    # passwordHash: String
+    # role: String
+    # createdAt: DateTime
+    + {abstract} getPermissions(): List<String>
+    + searchCatalog(query, category, nutriScore, excludedAllergens): List<Product>
+    + viewProduct360(barcode: String): ProductDetail
+    + searchRecipes(query, maxCalories, excludedAllergens): List<Recipe>
+}
+
+class Consumer {
+    - allergenProfile: List<String>
+    - dietaryGoals: Map<String, Float>
+    + getPermissions(): List<String>
+    + updateAllergenProfile(allergens: List<String>): List<String>
+    + listMyReviews(): List<Review>
+    + upsertReview(barcode: String, rating: Int, comment: String): Review
+    + deleteReview(barcode: String): Boolean
+    + findSafeProductSwaps(barcode: String, overrideAllergens): List<ProductSwap>
+    + adaptRecipeForAllergens(recipeId: String, overrideAllergens): List<IngredientSwap>
+}
+
+class NutritionAnalyst {
+    - department: String
+    - certification: String
+    + getPermissions(): List<String>
+    + getDashboardAnalytics(minProducts: Int): AnalyticsReport
+}
+
+class Administrator {
+    - adminLevel: String
+    + getPermissions(): List<String>
+    + verifyCrossDbConsistency(): SyncAuditReport
+    + upsertProductWithRollback(payload, simulateFailure: Boolean): SyncResult
+    + deleteProductDualDb(barcode: String): Boolean
+    + createRecipeDualDb(recipeData): Recipe
+    + deleteRecipeDualDb(recipeId: String): Boolean
+    + createUser(userData): User
+    + deleteUser(userId: String): Boolean
+}
+
+class Product {
+    + barcode: String
+    + productName: String
+    + brand: String
+    + category: String
+    + nutriScore: String
+    + nutritionPer100g: MacroProfile
+    + allergenTags: List<String>
+    + avgRating: Float
+    + reviewCount: Int
+}
+
+class Recipe {
+    + recipeId: String
+    + title: String
+    + cuisine: String
+    + prepMinutes: Int
+    + servings: Int
+    + nutrition: MacroProfile
+    + allergenTags: List<String>
+}
+
+class CompositionItem {
+    + quantityGrams: Float
+    + rank: Int
+    + confidence: Float
+}
+
+class Ingredient {
+    + usdaCode: String
+    + name: String
+    + category: String
+    + kcalPer100g: Float
+    + proteinPer100g: Float
+    + sugarPer100g: Float
+}
+
+class Allergen {
+    + name: String
+}
+
+class Review {
+    + reviewId: String
+    + rating: Int
+    + comment: String
+    + submittedAt: DateTime
+}
+
+User <|-- Consumer
+User <|-- NutritionAnalyst
+User <|-- Administrator
+
+Consumer "1" -- "0..*" Review : submits >
+Product "1" -- "0..*" Review : receives <
+Product "1" *-- "1..*" CompositionItem
+Recipe "1" *-- "1..*" CompositionItem
+CompositionItem "*" --> "1" Ingredient : resolves to >
+Ingredient "*" -- "0..*" Allergen : TRIGGERS_ALLERGEN >
+Ingredient "*" -- "0..*" Ingredient : SAFE_SUBSTITUTE_FOR >
+@enduml

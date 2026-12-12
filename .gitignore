@@ -1,0 +1,14 @@
+# Python virtual environment & caches
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Raw datasets & Docker database data volumes (keep repo lightweight)
+data_raw/
+mongo_data*/
+neo4j_data/
+
+# OS & environment secrets
+.DS_Store
+.env
